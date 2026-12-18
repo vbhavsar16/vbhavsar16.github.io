@@ -51,3 +51,11 @@ Each item:
 ## 4) Résumé and contact links
 - Replace `CV.pdf` and update the date and download filename in `CV.html`.
 - Update the contact links in `index.html`.
+
+## 5) Publications
+- The list lives in `data/publications/publications.json`; `publications.html` and the "Selected papers" block on the home page are built from it.
+- Every Monday a GitHub Action (`.github/workflows/update-publications.yml`) checks Google Scholar, adds any new paper and refreshes citation counts. You can also run it any time from the repo's **Actions** tab ("Update publications from Google Scholar" → "Run workflow").
+- Your own edits in the JSON are never overwritten. To add a free PDF or arXiv link, add it under `links` (`pdf`, `doi`, `arxiv`, `preprint`, `code`, `slides`, `poster`, `abstract`). A local PDF goes in the repo root and is linked by file name.
+- Set `"featured": true` on up to three papers to show them on the home page.
+- To rebuild the pages by hand after editing the JSON: `python scripts/update_publications.py --no-fetch`.
+- If Google Scholar blocks the weekly check, the Action fails (GitHub emails you) and the site stays as it was.

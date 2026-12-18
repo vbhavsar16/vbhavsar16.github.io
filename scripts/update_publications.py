@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+"""Keep the publications list in sync with Google Scholar and render it.
+
+The list lives in data/publications/publications.json. Entries there are the
+source of truth: hand-added links (free PDFs, arXiv, DOIs) and wording are
+never overwritten. Google Scholar is used only to
+  * add papers that appear on Scholar but are not in the list yet, and
+  * refresh citation counts.
+
+Usage:
+  python scripts/update_publications.py            # fetch Scholar, then render
+  python scripts/update_publications.py --no-fetch # render only (offline)
+
+Rendering rewrites the blocks between the PUBLICATIONS markers in
+publications.html (full list) and index.html (featured papers).
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import html
+import json
+import re
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "data" / "publications" / "publications.json"
+PUB_PAGE = ROOT / "publications.html"
+HOME_PAGE = ROOT / "index.html"
+SELF_NAMES = ("V. Bhavsar", "V. N. Bhavsar", "V Bhavsar", "VN Bhavsar", "Vivek Bhavsar")
+
+TYPE_LABELS = {
+    "journal": "Journal article",
+    "preprint": "Preprint",
+    "thesis": "Thesis",
+    "abstract": "Conference",
+}
+TYPE_ORDER = ["journal", "preprint", "thesis", "abstract"]
+FILTER_LABELS = {
+    "journal": "Journal articles",
+    "preprint": "Preprints",
+    "thesis": "Theses",
+    "abstract": "Conference",
+}
+LINK_LABELS = [
+    ("pdf", "Free PDF"),
+    ("doi", "Publisher"),
+    ("arxiv", "arXiv"),
+    ("preprint", "Preprint"),
+    ("code", "Code"),
+    ("slides", "Slides"),
+    ("poster", "Poster"),
+    ("abstract", "Abstract"),
+    ("scholar", "Scholar"),
+]
+
+
+# --------------------------------------------------------------------------
+# Google Scholar
+# --------------------------------------------------------------------------
+def norm(title: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", title.lower())
+
+
+def guess_type(venue: str) -> str:
+    v = venue.lower()
+    if "arxiv" in v or "preprint" in v or "essoar" in v or "open archive" in v:
+        return "preprint"
+    if "abstract" in v or "meeting" in v or "conference" in v or "proceedings" in v:
+        return "abstract"
+    if "university" in v or "thesis" in v or "dissertation" in v:
+        return "thesis"
+    return "journal"
+
+
+def fetch_scholar(user: str) -> list[dict]:
+    """Return [{title, authors, venue, year, cites, scholar}] from the public profile."""
+    from bs4 import BeautifulSoup  # installed in the GitHub Action
+
+    url = (
+        "https://scholar.google.com/citations?hl=en&user="
+        f"{user}&view_op=list_works&sortby=pubdate&cstart=0&pagesize=100"
+    )
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": (
+                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+            ),
+            "Accept-Language": "en-US,en;q=0.9",
+        },
+    )
+    last_err = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                page = resp.read().decode("utf-8", "replace")
+            break
+        except Exception as err:  # noqa: BLE001
+            last_err = err
+            time.sleep(10 * (attempt + 1))
+    else:
+        raise RuntimeError(f"Google Scholar request failed: {last_err}")
+
+    soup = BeautifulSoup(page, "html.parser")
+    rows = soup.select("tr.gsc_a_tr")
+    if not rows:
+        raise RuntimeError(
+            "Google Scholar returned no publication rows (likely a CAPTCHA "
+            "or block). The list was left unchanged."
+        )
+    out = []
+    for row in rows:
+        a = row.select_one("a.gsc_a_at")
+        grays = row.select("div.gs_gray")
+        year = row.select_one("span.gsc_a_h")
+        cites = row.select_one("a.gsc_a_ac")
+        if not a:
+            continue
+        venue = grays[1].get_text(" ", strip=True) if len(grays) > 1 else ""
+        venue = re.sub(r",?\s*\d{4}$", "", venue).strip()
+        out.append(
+            {
+                "title": a.get_text(" ", strip=True),
+                "authors": grays[0].get_text(" ", strip=True) if grays else "",
+                "venue": venue,
+                "year": int(year.get_text(strip=True)) if year and year.get_text(strip=True).isdigit() else None,
+                "cites": int(cites.get_text(strip=True)) if cites and cites.get_text(strip=True).isdigit() else 0,
+                "scholar": "https://scholar.google.com" + a["href"] if a.get("href") else "",
+            }
+        )
+    return out
+
+
+def merge(data: dict, scholar: list[dict]) -> list[str]:
+    pubs = data["publications"]
+    by_title = {norm(p["title"]): p for p in pubs}
+    added = []
+    for s in scholar:
+        key = norm(s["title"])
+        match = by_title.get(key)
+        if match is None:
+            # loose match: one title contains the other (Scholar sometimes trims)
+            for k, p in by_title.items():
+                if len(key) > 30 and (key in k or k in key):
+                    match = p
+                    break
+        if match is not None:
+            if s["cites"]:
+                match["cites"] = s["cites"]
+            match.setdefault("links", {})
+            if s["scholar"] and "scholar" not in match["links"]:
+                match["links"]["scholar"] = s["scholar"]
+            continue
+        entry = {
+            "title": s["title"],
+            "authors": s["authors"],
+            "venue": s["venue"],
+            "year": s["year"],
+            "type": guess_type(s["venue"]),
+            "links": {"scholar": s["scholar"]} if s["scholar"] else {},
+            "source": "scholar",
+        }
+        if s["cites"]:
+            entry["cites"] = s["cites"]
+        pubs.append(entry)
+        by_title[key] = entry
+        added.append(s["title"])
+    return added
+
+
+# --------------------------------------------------------------------------
+# Rendering
+# --------------------------------------------------------------------------
+def esc(s) -> str:
+    return html.escape(str(s), quote=True)
+
+
+def fmt_authors(authors: str) -> str:
+    out = esc(authors)
+    for name in sorted(SELF_NAMES, key=len, reverse=True):
+        n = esc(name)
+        if n in out:
+            return out.replace(n, f"<strong>{n}</strong>", 1)
+    return out
+
+
+def sort_key(p: dict):
+    return (-(p.get("year") or 0), TYPE_ORDER.index(p.get("type", "journal")) if p.get("type") in TYPE_ORDER else 9)
+
+
+def render_links(p: dict) -> str:
+    links = p.get("links") or {}
+    parts = []
+    for key, label in LINK_LABELS:
+        href = links.get(key)
+        if not href:
+            continue
+        cls = "pub-link pub-link-primary" if key == "pdf" else "pub-link"
+        ext = href.startswith("http")
+        attrs = ' target="_blank" rel="noopener"' if ext else ""
+        parts.append(f'<a class="{cls}" href="{esc(href)}"{attrs}>{label} <span aria-hidden="true">↗</span></a>')
+    if p.get("cites"):
+        n = p["cites"]
+        parts.append(f'<span class="pub-cites">Cited by {n}</span>')
+    if not parts:
+        return ""
+    return f'<div class="pub-links">{"".join(parts)}</div>'
+
+
+def render_item(p: dict, show_year: bool = True) -> str:
+    t = p.get("type", "journal")
+    note = f'<p class="pub-note">{esc(p["note"])}</p>' if p.get("note") else ""
+    year = esc(p.get("year") or "")
+    return (
+        f'<article class="pub" data-type="{esc(t)}">\n'
+        f'  <div class="pub-meta"><span class="pub-year">{year if show_year else ""}</span>'
+        f'<span class="pub-type pub-type-{esc(t)}">{esc(TYPE_LABELS.get(t, t))}</span></div>\n'
+        f'  <div class="pub-body">\n'
+        f'    <h3 class="pub-title">{esc(p["title"])}</h3>\n'
+        f'    <p class="pub-authors">{fmt_authors(p.get("authors", ""))}</p>\n'
+        f'    <p class="pub-venue">{esc(p.get("venue", ""))}</p>\n'
+        f'    {note}{render_links(p)}\n'
+        f'  </div>\n'
+        f'</article>'
+    )
+
+
+def render_full(data: dict) -> str:
+    pubs = sorted(data["publications"], key=sort_key)
+    counts = {t: sum(1 for p in pubs if p.get("type") == t) for t in TYPE_ORDER}
+    cites = sum(p.get("cites", 0) for p in pubs)
+
+    stats = [f'<div><dt>Publications</dt><dd>{len(pubs)}</dd></div>']
+    stats.append(f'<div><dt>Journal articles</dt><dd>{counts["journal"]}</dd></div>')
+    stats.append(f'<div><dt>Preprints</dt><dd>{counts["preprint"]}</dd></div>')
+    if cites:
+        stats.append(f'<div><dt>Citations</dt><dd>{cites}</dd></div>')
+    filters = ['<button type="button" class="pub-filter active" data-filter="all" aria-pressed="true">All</button>']
+    for t in TYPE_ORDER:
+        if counts[t]:
+            filters.append(
+                f'<button type="button" class="pub-filter" data-filter="{t}" aria-pressed="false">'
+                f'{FILTER_LABELS[t]} <span>{counts[t]}</span></button>'
+            )
+
+    items = []
+    for p in pubs:
+        items.append(render_item(p))
+
+    updated = esc(data.get("updated", ""))
+    return (
+        f'<dl class="pub-stats" aria-label="Publication summary">{"".join(stats)}</dl>\n'
+        f'<div class="pub-filters" role="group" aria-label="Filter publications">{"".join(filters)}</div>\n'
+        f'<div class="pub-list" id="pub-list">\n' + "\n".join(items) + "\n</div>\n"
+        f'<p class="pub-updated">Checked against Google Scholar every week. Last change: {updated}.</p>'
+    )
+
+
+def render_featured(data: dict) -> str:
+    pubs = [p for p in data["publications"] if p.get("featured")]
+    pubs = sorted(pubs, key=sort_key)[:3]
+    return "\n".join(render_item(p) for p in pubs)
+
+
+def replace_block(path: Path, name: str, content: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    pattern = re.compile(
+        rf"(<!-- {name}:START -->)(.*?)(\s*<!-- {name}:END -->)", re.S
+    )
+    if not pattern.search(text):
+        raise SystemExit(f"Markers for {name} not found in {path.name}")
+    text = pattern.sub(lambda m: m.group(1) + "\n" + content + m.group(3), text, count=1)
+    path.write_text(text, encoding="utf-8")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--no-fetch", action="store_true", help="render only, skip Google Scholar")
+    args = ap.parse_args()
+
+    data = json.loads(DATA.read_text(encoding="utf-8"))
+    fetch_failed = False
+    if not args.no_fetch:
+        try:
+            scholar = fetch_scholar(data["scholar_user"])
+            before = json.dumps(data["publications"], sort_keys=True)
+            added = merge(data, scholar)
+            if json.dumps(data["publications"], sort_keys=True) != before:
+                data["updated"] = dt.date.today().isoformat()
+            print(f"Scholar: {len(scholar)} items, {len(added)} new")
+            for t in added:
+                print(f"  + {t}")
+        except Exception as err:  # noqa: BLE001
+            fetch_failed = True
+            print(f"::warning::{err}")
+
+    DATA.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    replace_block(PUB_PAGE, "PUBLICATIONS", render_full(data))
+    replace_block(HOME_PAGE, "FEATURED-PUBLICATIONS", render_featured(data))
+    return 1 if fetch_failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

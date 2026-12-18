@@ -3,6 +3,7 @@ const isHome = document.currentScript.hasAttribute('data-home');
 const nav = [
   [isHome ? '#research' : 'index.html#research', 'Research'],
   [isHome ? '#experience' : 'index.html#experience', 'Experience'],
+  ['publications.html', 'Publications'],
   ['projects.html', 'Projects'],
   ['notes.html', 'Notes'],
   ['adventures.html', 'Adventures'],

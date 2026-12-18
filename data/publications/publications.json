@@ -1,0 +1,80 @@
+{
+  "scholar_user": "-KIjh4YAAAAJ",
+  "updated": "2026-12-18",
+  "publications": [
+    {
+      "title": "Hallucination-Resistant, Domain-Specific Research Assistant with Self-Evaluation and Vector-Grounded Retrieval",
+      "authors": "V. Bhavsar, J. Ereifej, A. Gurusami",
+      "venue": "arXiv preprint arXiv:2510.02326",
+      "year": 2025,
+      "type": "preprint",
+      "featured": true,
+      "links": {
+        "arxiv": "https://arxiv.org/abs/2510.02326",
+        "pdf": "https://arxiv.org/pdf/2510.02326"
+      }
+    },
+    {
+      "title": "Influence of Initial Slab Dip, Plate Interface Coupling, and Nonlinear Rheology on Dynamic Weakening at the Lithosphere-Asthenosphere Boundary",
+      "authors": "V. Bhavsar, M. Jadamec, M. Knepley",
+      "venue": "Journal of Geophysical Research: Solid Earth, 130(1), e2023JB028423",
+      "year": 2025,
+      "type": "journal",
+      "featured": true,
+      "links": {
+        "doi": "https://doi.org/10.1029/2023JB028423",
+        "pdf": "Bhavsar_Jadamec_Knepley_2025_JGR_Solid_Earth.pdf"
+      },
+      "note": "Free PDF is the preprint version from ESS Open Archive."
+    },
+    {
+      "title": "Dynamically Controlled Length-scales of Decoupling Along the Lithosphere-Asthenosphere Boundary at Subduction Zones",
+      "authors": "M. A. Jadamec, V. Bhavsar, M. Knepley",
+      "venue": "AGU Fall Meeting Abstracts, DI51A-305",
+      "year": 2024,
+      "type": "abstract",
+      "links": {}
+    },
+    {
+      "title": "Two-Dimensional Modeling of the Dynamics of Non-linear Flow in Subduction Zones",
+      "authors": "V. Bhavsar",
+      "venue": "PhD dissertation, University at Buffalo, SUNY",
+      "year": 2024,
+      "type": "thesis",
+      "featured": true,
+      "links": {}
+    },
+    {
+      "title": "Bridging Boundaries in the Lithosphere-Asthenosphere System: Models and Observations II",
+      "authors": "E. M. Golos, J. S. Byrnes, C. J. Chesley, C. M. Tewksbury-Christle, V. Bhavsar",
+      "venue": "AGU Fall Meeting session",
+      "year": 2022,
+      "type": "abstract",
+      "links": {}
+    },
+    {
+      "title": "Effect of Plate Coupling and Initial Slab Dip on Dynamic Weakening in the Asthenosphere",
+      "authors": "V. Bhavsar, M. A. Jadamec, M. Knepley",
+      "venue": "AGU Fall Meeting Abstracts",
+      "year": 2022,
+      "type": "abstract",
+      "links": {}
+    },
+    {
+      "title": "The Effect of Initial Slab Dip and Interplate Coupling on Dynamic Mantle Weakening in Subduction Zones",
+      "authors": "V. Bhavsar, M. Jadamec",
+      "venue": "AGU Fall Meeting Abstracts",
+      "year": 2021,
+      "type": "abstract",
+      "links": {}
+    },
+    {
+      "title": "Coupled Aerodynamic/Dynamic Modeling and Optimization of an Avian Inspired Flight",
+      "authors": "V. N. Bhavsar",
+      "venue": "MS thesis, University at Buffalo, SUNY",
+      "year": 2018,
+      "type": "thesis",
+      "links": {}
+    }
+  ]
+}

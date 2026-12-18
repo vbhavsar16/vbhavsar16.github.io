@@ -1,4 +1,4 @@
-name: Update publications from Google Scholar
+name: Update publications
 
 on:
   schedule:
@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: update-publications
@@ -25,8 +26,11 @@ jobs:
       - name: Install parser
         run: python -m pip install beautifulsoup4==4.12.3
 
-      - name: Sync with Google Scholar and rebuild pages
-        run: python scripts/update_publications.py
+      # Checks Google Scholar first, then arXiv as a backup.
+      # Fails only if both are unreachable.
+      - name: Sync publications and rebuild pages
+        id: sync
+        run: python -B scripts/update_publications.py
 
       - name: Commit changes, if any
         run: |
@@ -36,6 +40,22 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/publications/publications.json publications.html index.html
-          git commit -m "Update publications from Google Scholar"
+          git add data/publications/publications.json publications.html index.html .github/missing-links.md
+          git commit -m "Update publications"
           git push
+
+      # When a newly found paper has no free PDF, open (or comment on) an issue
+      # so GitHub emails you and you can send the PDF or link.
+      - name: Ask for missing PDFs
+        if: steps.sync.outputs.new_missing != '0' && steps.sync.outputs.new_missing != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Publications missing a free PDF"
+          num=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          if [ -n "$num" ]; then
+            gh issue edit "$num" --body-file .github/missing-links.md
+            gh issue comment "$num" --body "New paper(s) without a free PDF were added this week. The list above is updated."
+          else
+            gh issue create --title "$title" --body-file .github/missing-links.md
+          fi

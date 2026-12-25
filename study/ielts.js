@@ -59,21 +59,31 @@
   }
 
   // ---------- Speech from the browser's own voices ----------
+  // Systems list joke and robotic voices beside the good ones, so the natural ones are named here.
+  const WOMEN = /Google UK English Female|Sonia|Libby|Serena|Kate\b|Karen|Samantha|Moira|Tessa|Zira|Jenny|Aria/i;
+  const MEN = /Google UK English Male|Ryan|Daniel|Arthur|Oliver|Rishi|David|Guy\b|Mark\b/i;
+  const rank = (v, re) => { const i = re.source.split('|').findIndex((x) => new RegExp(x, 'i').test(v.name)); return i < 0 ? 99 : i; };
+  function voiceFor(en, speaker) {
+    const re = /wom[ae]n|female|girl|mrs|ms\b|examiner/i.test(speaker) ? WOMEN : MEN;
+    const good = en.filter((v) => re.test(v.name)).sort((x, y) => rank(x, re) - rank(y, re));
+    return good[speaker === 'Narrator' && good.length > 1 ? 1 : 0] || en.find((v) => v.default) || en[0];
+  }
   let speaking = 0;
   const hush = () => { speaking += 1; try { speechSynthesis.cancel(); } catch { /* unsupported */ } };
-  async function say(text, who, volume) {
+  async function say(text, speaker, volume) {
     if (!('speechSynthesis' in window)) return false;
     const mine = speaking;
     let voices = speechSynthesis.getVoices();
     if (!voices.length) { await new Promise((r) => { speechSynthesis.addEventListener('voiceschanged', r, { once: true }); setTimeout(r, 1500); }); voices = speechSynthesis.getVoices(); }
-    const en = voices.filter((v) => /^en/i.test(v.lang)).sort((x, y) => (/GB|AU/.test(y.lang) ? 1 : 0) - (/GB|AU/.test(x.lang) ? 1 : 0));
+    const en = voices.filter((v) => /^en/i.test(v.lang));
     if (!en.length) return false;
+    const voice = voiceFor(en, speaker);
     // One sentence at a time, because browsers cut off long passages.
     for (const line of text.match(/[^.?!]+[.?!]*\s*/g) || [text]) {
       if (mine !== speaking) return true;
       const done = await new Promise((r) => {
         const u = new SpeechSynthesisUtterance(line);
-        u.voice = en[who % en.length]; u.lang = u.voice.lang; u.rate = 0.95; u.pitch = who % 2 ? 0.85 : 1.1; u.volume = volume();
+        u.voice = voice; u.lang = voice.lang; u.rate = 0.95; u.volume = volume();
         const guard = setTimeout(() => r(false), 8000 + line.length * 150);
         u.onend = () => { clearTimeout(guard); r(true); };
         u.onerror = () => { clearTimeout(guard); r(mine !== speaking); };
@@ -184,7 +194,7 @@
         <button class="btn red" id="start" ${mod() === 'speaking' ? 'disabled' : ''}>Start ${NAMES[mod()]}</button></div></div>`);
       common();
       const sound = root.querySelector('#sound');
-      if (sound) sound.onclick = async () => { hush(); const ok = await say('This is a test sound. If you can hear this, you are ready.', 0, () => volume); const m = root.querySelector('#soundmsg'); if (m && !ok) m.textContent = 'This browser has no English voice. Try Chrome, Edge or Safari on a computer.'; };
+      if (sound) sound.onclick = async () => { hush(); const ok = await say('This is a test sound. If you can hear this, you are ready.', 'Examiner', () => volume); const m = root.querySelector('#soundmsg'); if (m && !ok) m.textContent = 'This browser has no English voice. Try Chrome, Edge or Safari on a computer.'; };
       const start = root.querySelector('#start');
       start.onclick = () => { hush(); a.phase = 'run'; a.left = mod() === 'listening' ? M().check || 120 : (M().minutes || 0) * 60; tickAt = Date.now(); save(true); draw(); if (mod() === 'listening') play(); };
       const check = root.querySelector('#check');
@@ -211,8 +221,7 @@
           audio = new Audio(p.audio); audio.volume = volume;
           ok = await new Promise((r) => { audio.onended = () => r(true); audio.onerror = () => r(false); audio.play().catch(() => r(false)); });
         } else {
-          const who = [...new Set(p.script.map((s) => s[0]))];
-          for (const [s, line] of p.script) { ok = await say(line, who.indexOf(s), () => volume); if (!ok || over) break; }
+          for (const [s, line] of p.script) { ok = await say(line, s, () => volume); if (!ok || over) break; }
         }
         if (over || a.mi !== mine) return;
         if (!ok) {
@@ -386,7 +395,7 @@
         $('#sp-main').innerHTML = q.card ? cardHtml(q.card) : '<button class="link" id="sp-show">Show the question</button>';
         const show = $('#sp-show'); if (show) show.onclick = () => { $('#sp-main').innerHTML = `<p class="big">${esc(q.text)}</p>`; };
         $('#sp-state').textContent = 'The examiner is speaking';
-        const heard = await say(q.card ? `Now I am going to give you a topic. You have one minute to prepare, and then please talk for one to two minutes. ${q.card.topic}` : q.text, 0, () => 1);
+        const heard = await say(q.card ? `Now I am going to give you a topic. You have one minute to prepare, and then please talk for one to two minutes. ${q.card.topic}` : q.text, 'Examiner', () => 1);
         if (gone()) return;
         if (!heard && show && $('#sp-show')) $('#sp-show').onclick();
         if (q.card) { $('#sp-state').textContent = 'Prepare your answer. You can use Notes.'; await wait(q.prep, 'Start talking'); if (gone()) return; }
@@ -471,5 +480,5 @@
       });
     } catch { return false; }
   }
-  window.Ielts = { run, create, report, valid, score, gradeModule, half, band, NAMES, ORDER };
+  window.Ielts = { run, create, report, valid, score, gradeModule, half, band, NAMES, ORDER, voiceFor };
 })();

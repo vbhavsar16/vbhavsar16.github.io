@@ -146,6 +146,8 @@ create or replace function public.portal_import_test(p_token text, p_test jsonb,
 begin
   if not study.authed(p_token) then return '{"ok":false,"error":"signed_out"}'; end if;
   if p_test->>'id' is null or jsonb_typeof(p_test->'sections') is distinct from 'array' then return '{"ok":false,"error":"bad_test"}'; end if;
+  -- Attempts are graded against the stored test, so one that has been started never changes.
+  if exists (select 1 from study.attempts where body->>'testId' = p_test->>'id') then return '{"ok":false,"error":"test_in_use"}'; end if;
   insert into study.tests (id, summary, body) values (p_test->>'id', p_summary, p_test)
     on conflict (id) do update set summary = excluded.summary, body = excluded.body;
   return '{"ok":true}';

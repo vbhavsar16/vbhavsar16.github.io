@@ -10,6 +10,7 @@
     bad_key: 'That setup key is not right.', already_set: 'The code is already set. Reload and sign in.',
     offline: 'Could not reach the server. Check the connection and try again.', server: 'The server had a problem. Try again in a minute.',
     needs_backend: 'Adding tests needs the private backend.', bad_test: 'That file is not a valid test.',
+    test_in_use: 'That test has already been started, so it cannot be replaced. Add the corrected copy under a new ID.',
   };
   const say = (e) => (e.code === 'locked' ? `Too many wrong codes. Try again in ${Math.max(1, Math.ceil((e.wait || 60) / 60))} minutes.` : messages[e.code] || 'Something went wrong. Try again.');
   const expired = (e) => { if (e.code === 'signed_out') { me = null; gate('Please enter the code again.'); return true; } return false; };

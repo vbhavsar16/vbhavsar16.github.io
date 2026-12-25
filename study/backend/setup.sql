@@ -18,6 +18,12 @@ create table if not exists study.sessions (token_hash text primary key, expires_
 create table if not exists study.tests (id text primary key, summary jsonb not null, body jsonb not null, created_at timestamptz not null default now());
 create table if not exists study.attempts (id text primary key, summary jsonb not null, body jsonb not null, updated_at timestamptz not null default now());
 
+create table if not exists study.recordings (       -- spoken answers, as base64 text
+  attempt text not null, key text not null, type text not null, data text not null, created_at timestamptz not null default now(),
+  primary key (attempt, key)
+);
+
+alter table study.recordings enable row level security;
 alter table study.settings enable row level security;
 alter table study.guards   enable row level security;
 alter table study.sessions enable row level security;
@@ -145,7 +151,7 @@ end $$;
 create or replace function public.portal_import_test(p_token text, p_test jsonb, p_summary jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
   if not study.authed(p_token) then return '{"ok":false,"error":"signed_out"}'; end if;
-  if p_test->>'id' is null or jsonb_typeof(p_test->'sections') is distinct from 'array' then return '{"ok":false,"error":"bad_test"}'; end if;
+  if p_test->>'id' is null or not (coalesce(jsonb_typeof(p_test->'sections') = 'array', false) or coalesce(jsonb_typeof(p_test->'modules') = 'object', false)) then return '{"ok":false,"error":"bad_test"}'; end if;
   -- Attempts are graded against the stored test, so one that has been started never changes.
   if exists (select 1 from study.attempts where body->>'testId' = p_test->>'id') then return '{"ok":false,"error":"test_in_use"}'; end if;
   insert into study.tests (id, summary, body) values (p_test->>'id', p_summary, p_test)
@@ -172,6 +178,21 @@ begin
     on conflict (id) do update set summary = excluded.summary, body = excluded.body, updated_at = now()
     where excluded.body->>'updatedAt' >= study.attempts.body->>'updatedAt';  -- ignore a late, older save
   return '{"ok":true}';
+end $$;
+
+create or replace function public.portal_save_recording(p_token text, p_attempt text, p_key text, p_type text, p_data text) returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  if not study.authed(p_token) then return '{"ok":false,"error":"signed_out"}'; end if;
+  if p_type !~ '^audio/[a-z0-9]+$' or length(p_data) > 8000000 then return '{"ok":false,"error":"bad_recording"}'; end if;
+  insert into study.recordings (attempt, key, type, data) values (p_attempt, p_key, p_type, p_data)
+    on conflict (attempt, key) do update set type = excluded.type, data = excluded.data, created_at = now();
+  return '{"ok":true}';
+end $$;
+
+create or replace function public.portal_recording(p_token text, p_attempt text, p_key text) returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  if not study.authed(p_token) then return '{"ok":false,"error":"signed_out"}'; end if;
+  return coalesce((select jsonb_build_object('ok', true, 'type', type, 'data', data) from study.recordings where attempt = p_attempt and key = p_key), '{"ok":true}');
 end $$;
 
 revoke execute on all functions in schema study from public;

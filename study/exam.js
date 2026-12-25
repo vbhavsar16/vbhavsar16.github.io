@@ -80,7 +80,7 @@
   }
 
   // Escape picks the button at `cancel`: the last one unless told otherwise.
-  function dialog(title, body, buttons, cancel = buttons.length - 1) {
+  function dialog(title, body, buttons, cancel = buttons.length - 1, wire) {
     const host = document.getElementById('modal');
     const before = document.activeElement;
     return new Promise((done) => {
@@ -91,10 +91,11 @@
       host.querySelector('.dlg').onkeydown = (e) => {
         if (e.key === 'Escape') close(cancel);
         if (e.key === 'Tab') {
-          const f = [...host.querySelectorAll('button, a[href]')], i = f.indexOf(document.activeElement);
+          const f = [...host.querySelectorAll('button, a[href], textarea')], i = f.indexOf(document.activeElement);
           e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
         }
       };
+      if (wire) wire(host);
       host.querySelector('.dbtns button').focus();
     });
   }
@@ -290,5 +291,5 @@
       left: TUTORIAL_MIN * 60, answers: {}, marks: {}, startedAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     };
   }
-  window.Exam = { run, create, buildSteps, contextHtml, dialog };
+  window.Exam = { run, create, buildSteps, contextHtml, dialog, paint, selected };
 })();

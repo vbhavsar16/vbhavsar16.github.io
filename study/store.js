@@ -14,12 +14,25 @@
   const samples = window.SAMPLE_TESTS || [];
   const summary = (t) => ({
     id: t.id, exam: t.exam, kind: t.kind, title: t.title, note: t.note,
-    items: t.sections.reduce((s, x) => s + x.items.length, 0),
+    ...(t.modules ? { modules: Object.keys(t.modules) } : { items: t.sections.reduce((s, x) => s + x.items.length, 0) }),
   });
 
   class StoreError extends Error {
     constructor(code, extra) { super(code); this.code = code; Object.assign(this, extra); }
   }
+
+  // Recordings wait in this browser until the backend has them.
+  const db = () => new Promise((ok, no) => { const r = indexedDB.open('study', 1); r.onupgradeneeded = () => r.result.createObjectStore('rec'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const recMem = new Map();
+  const onDb = async (mode, f) => { const d = await db(); try { return await new Promise((ok, no) => { const t = d.transaction('rec', mode), q = f(t.objectStore('rec')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }); } finally { d.close(); } };
+  const rec = {
+    async put(k, blob) { recMem.set(k, blob); try { await onDb('readwrite', (s) => s.put(blob, k)); } catch { /* memory only */ } },
+    async get(k) { if (recMem.has(k)) return recMem.get(k); try { return (await onDb('readonly', (s) => s.get(k))) || null; } catch { return null; } },
+    async del(k) { recMem.delete(k); try { await onDb('readwrite', (s) => s.delete(k)); } catch { /* memory only */ } },
+    async keys() { try { return [...new Set([...recMem.keys(), ...(await onDb('readonly', (s) => s.getAllKeys()))])]; } catch { return [...recMem.keys()]; } },
+  };
+  const toText = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+  const toBlob = (text, type) => new Blob([Uint8Array.from(atob(text), (c) => c.charCodeAt(0))], { type });
 
   async function rpc(name, args) {
     let res;
@@ -101,6 +114,19 @@
       await base.saveAttempt(a);
       if (live && disk.get('unsaved.' + a.id) === text) forget(a.id); // a newer copy may be waiting
     },
+    async saveRecording(attempt, key, blob) {
+      const k = `${attempt}/${key}`;
+      await rec.put(k, blob);
+      if (!live) return;
+      await authed('portal_save_recording', { p_attempt: attempt, p_key: key, p_type: blob.type, p_data: await toText(blob) });
+      await rec.del(k);
+    },
+    async recording(attempt, key) {
+      const kept = await rec.get(`${attempt}/${key}`);
+      if (kept || !live) return kept;
+      const r = await authed('portal_recording', { p_attempt: attempt, p_key: key });
+      return r.data ? toBlob(r.data, r.type) : null;
+    },
     // Attempts the backend never received are listed too, and sent again.
     async attempts() {
       const list = await base.attempts();
@@ -110,6 +136,10 @@
         if (!kept || (i >= 0 && list[i].updatedAt >= kept.updatedAt)) { forget(id); continue; }
         if (i >= 0) list[i] = kept; else list.push(kept);
         try { await this.saveAttempt(kept); } catch { /* still kept here for next time */ }
+      }
+      for (const k of await rec.keys()) {
+        const [id, key] = k.split('/');
+        try { await this.saveRecording(id, key, await rec.get(k)); } catch { /* still kept here for next time */ }
       }
       return list;
     },

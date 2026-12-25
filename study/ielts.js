@@ -63,27 +63,35 @@
   const WOMEN = /Google UK English Female|Sonia|Libby|Serena|Kate\b|Karen|Samantha|Moira|Tessa|Zira|Jenny|Aria/i;
   const MEN = /Google UK English Male|Ryan|Daniel|Arthur|Oliver|Rishi|David|Guy\b|Mark\b/i;
   const rank = (v, re) => { const i = re.source.split('|').findIndex((x) => new RegExp(x, 'i').test(v.name)); return i < 0 ? 99 : i; };
-  function voiceFor(en, speaker) {
-    const re = /wom[ae]n|female|girl|mrs|ms\b|examiner/i.test(speaker) ? WOMEN : MEN;
-    const good = en.filter((v) => re.test(v.name)).sort((x, y) => rank(x, re) - rank(y, re));
-    return good[speaker === 'Narrator' && good.length > 1 ? 1 : 0] || en.find((v) => v.default) || en[0];
+  // Gives every speaker in a script their own voice. When voices run out, pitch tells them apart.
+  function castVoices(en, speakers) {
+    const cast = {}, used = [];
+    [...new Set(speakers)].sort((x, y) => (x === 'Narrator') - (y === 'Narrator')).forEach((s) => {
+      const re = /wom[ae]n|female|girl|mrs|ms\b|examiner/i.test(s) ? WOMEN : MEN, other = re === MEN ? WOMEN : MEN;
+      const list = (r) => en.filter((v) => r.test(v.name)).sort((x, y) => rank(x, r) - rank(y, r));
+      const own = list(re), all = [...own, ...list(other)];
+      const voice = all.find((v) => !used.includes(v)) || own[0] || en.find((v) => v.default) || en[0];
+      const again = used.filter((v) => v === voice).length;
+      used.push(voice); cast[s] = { voice, pitch: [1, 0.8, 1.2, 0.65][again % 4] };
+    });
+    return cast;
   }
   let speaking = 0;
   const hush = () => { speaking += 1; try { speechSynthesis.cancel(); } catch { /* unsupported */ } };
-  async function say(text, speaker, volume) {
+  async function say(text, speaker, volume, speakers = [speaker]) {
     if (!('speechSynthesis' in window)) return false;
     const mine = speaking;
     let voices = speechSynthesis.getVoices();
     if (!voices.length) { await new Promise((r) => { speechSynthesis.addEventListener('voiceschanged', r, { once: true }); setTimeout(r, 1500); }); voices = speechSynthesis.getVoices(); }
     const en = voices.filter((v) => /^en/i.test(v.lang));
     if (!en.length) return false;
-    const voice = voiceFor(en, speaker);
+    const { voice, pitch } = castVoices(en, speakers)[speaker];
     // One sentence at a time, because browsers cut off long passages.
     for (const line of text.match(/[^.?!]+[.?!]*\s*/g) || [text]) {
       if (mine !== speaking) return true;
       const done = await new Promise((r) => {
         const u = new SpeechSynthesisUtterance(line);
-        u.voice = voice; u.lang = voice.lang; u.rate = 0.95; u.volume = volume();
+        u.voice = voice; u.lang = voice.lang; u.rate = 0.95; u.pitch = pitch; u.volume = volume();
         const guard = setTimeout(() => r(false), 8000 + line.length * 150);
         u.onend = () => { clearTimeout(guard); r(true); };
         u.onerror = () => { clearTimeout(guard); r(mine !== speaking); };
@@ -221,7 +229,7 @@
           audio = new Audio(p.audio); audio.volume = volume;
           ok = await new Promise((r) => { audio.onended = () => r(true); audio.onerror = () => r(false); audio.play().catch(() => r(false)); });
         } else {
-          for (const [s, line] of p.script) { ok = await say(line, s, () => volume); if (!ok || over) break; }
+          for (const [s, line] of p.script) { ok = await say(line, s, () => volume, p.script.map((x) => x[0])); if (!ok || over) break; }
         }
         if (over || a.mi !== mine) return;
         if (!ok) {
@@ -480,5 +488,5 @@
       });
     } catch { return false; }
   }
-  window.Ielts = { run, create, report, valid, score, gradeModule, half, band, NAMES, ORDER, voiceFor };
+  window.Ielts = { run, create, report, valid, score, gradeModule, half, band, NAMES, ORDER, castVoices };
 })();

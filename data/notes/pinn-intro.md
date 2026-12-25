@@ -10,4 +10,4 @@ PINNs combine differential-equation residuals with data loss so models respect p
 
 ## Questions to explore
 - How should loss terms be balanced over training?
-- When does a surrogate beat a PINN for deployment constraints?
+- When does a surrogate beat a PINN for deployment constraints<a href="study/" class="note-mark">?</a>

@@ -87,7 +87,7 @@ begin
   if s.setup_key is distinct from p_key then return study.miss('setup', 'bad_key'); end if;
   bad := study.valid_pin(p_pin);
   if bad is not null then return jsonb_build_object('ok', false, 'error', bad); end if;
-  update study.settings set pin_hash = extensions.crypt(p_pin, extensions.gen_salt('bf', 10)), setup_key = null, name = left(p_name, 60);
+  update study.settings set pin_hash = extensions.crypt(p_pin, extensions.gen_salt('bf', 10)), setup_key = null, name = left(p_name, 60) where id = 1;
   return jsonb_build_object('ok', true, 'token', study.open_session(), 'device', study.new_device(), 'name', left(p_name, 60));
 end $$;
 
@@ -124,7 +124,7 @@ begin
   if extensions.crypt(coalesce(p_old, ''), s.pin_hash) <> s.pin_hash then return study.miss('setup', 'wrong_pin'); end if;
   bad := study.valid_pin(p_new);
   if bad is not null then return jsonb_build_object('ok', false, 'error', bad); end if;
-  update study.settings set pin_hash = extensions.crypt(p_new, extensions.gen_salt('bf', 10));
+  update study.settings set pin_hash = extensions.crypt(p_new, extensions.gen_salt('bf', 10)) where id = 1;
   update study.guards set fails = 0, locked_until = null where id = 'setup';
   delete from study.sessions where token_hash <> study.hash(p_token);
   return '{"ok":true}';

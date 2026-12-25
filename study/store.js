@@ -81,15 +81,37 @@
   };
 
   const base = live ? remote : local;
+  const unsavedIds = () => readJson('unsavedIds', []);
+  const keep = (a, text) => {
+    disk.set('unsaved.' + a.id, text);
+    if (!unsavedIds().includes(a.id)) disk.set('unsavedIds', JSON.stringify([...unsavedIds(), a.id]));
+  };
+  const forget = (id) => {
+    disk.del('unsaved.' + id);
+    disk.set('unsavedIds', JSON.stringify(unsavedIds().filter((x) => x !== id)));
+  };
   window.Store = Object.assign({}, base, {
     live,
     async tests() { return (await base.tests()).concat(samples.map(summary)); },
     async test(id) { return samples.find((t) => t.id === id) || base.test(id); },
     // A copy stays in this browser until the backend confirms the save.
     async saveAttempt(a) {
-      if (live) disk.set('unsaved.' + a.id, JSON.stringify(a));
+      const text = JSON.stringify(a);
+      if (live) keep(a, text);
       await base.saveAttempt(a);
-      if (live) disk.del('unsaved.' + a.id);
+      if (live && disk.get('unsaved.' + a.id) === text) forget(a.id); // a newer copy may be waiting
+    },
+    // Attempts the backend never received are listed too, and sent again.
+    async attempts() {
+      const list = await base.attempts();
+      if (!live) return list;
+      for (const id of unsavedIds()) {
+        const kept = readJson('unsaved.' + id, null), i = list.findIndex((a) => a.id === id);
+        if (!kept || (i >= 0 && list[i].updatedAt >= kept.updatedAt)) { forget(id); continue; }
+        if (i >= 0) list[i] = kept; else list.push(kept);
+        try { await this.saveAttempt(kept); } catch { /* still kept here for next time */ }
+      }
+      return list;
     },
     async attempt(id) {
       const kept = live ? readJson('unsaved.' + id, null) : null;

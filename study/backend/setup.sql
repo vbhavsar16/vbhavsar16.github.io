@@ -167,7 +167,8 @@ create or replace function public.portal_save_attempt(p_token text, p_attempt js
 begin
   if not study.authed(p_token) then return '{"ok":false,"error":"signed_out"}'; end if;
   insert into study.attempts (id, summary, body, updated_at) values (p_attempt->>'id', p_attempt - 'answers' - 'marks', p_attempt, now())
-    on conflict (id) do update set summary = excluded.summary, body = excluded.body, updated_at = now();
+    on conflict (id) do update set summary = excluded.summary, body = excluded.body, updated_at = now()
+    where excluded.body->>'updatedAt' >= study.attempts.body->>'updatedAt';  -- ignore a late, older save
   return '{"ok":true}';
 end $$;
 

@@ -79,7 +79,8 @@
     return to > from ? { key: el.dataset.hl, from, to } : null;
   }
 
-  function dialog(title, body, buttons) {
+  // Escape picks the button at `cancel`: the last one unless told otherwise.
+  function dialog(title, body, buttons, cancel = buttons.length - 1) {
     const host = document.getElementById('modal');
     const before = document.activeElement;
     return new Promise((done) => {
@@ -88,7 +89,7 @@
       const close = (i) => { host.innerHTML = ''; if (before && before.focus) before.focus(); done(i); };
       host.querySelectorAll('.dbtns button').forEach((b) => { b.onclick = () => close(+b.dataset.i); });
       host.querySelector('.dlg').onkeydown = (e) => {
-        if (e.key === 'Escape') close(buttons.length - 1);
+        if (e.key === 'Escape') close(cancel);
         if (e.key === 'Tab') {
           const f = [...host.querySelectorAll('button, a[href]')], i = f.indexOf(document.activeElement);
           e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
@@ -207,7 +208,7 @@
       root.querySelectorAll('[data-r]').forEach((b) => { b.onclick = () => { review = sets[b.dataset.r]; go(review[0]); }; });
       root.querySelector('#end').onclick = async () => {
         const at = attempt.step;
-        const i = await dialog('End this section?', `<p>${un.length ? `<b>${un.length} item${un.length > 1 ? 's are' : ' is'} unanswered.</b> ` : ''}You cannot return to this section after you end it.</p>`, ['Go Back', 'End Section']);
+        const i = await dialog('End this section?', `<p>${un.length ? `<b>${un.length} item${un.length > 1 ? 's are' : ' is'} unanswered.</b> ` : ''}You cannot return to this section after you end it.</p>`, ['Go Back', 'End Section'], 0);
         if (i === 1 && attempt.step === at && !over) advance();
       };
     }
@@ -272,7 +273,7 @@
       const ttl = root.querySelector('.exam header');
       if (step().t === 'section') {
         const b = document.createElement('button'); b.className = 'quit'; b.textContent = 'Exit';
-        b.onclick = async () => { const i = await dialog('Leave the test?', '<p>Your answers and the time left are saved. The real exam has no pause.</p>', ['Stay', 'Save and Exit']); if (i === 1 && !over) leave(); };
+        b.onclick = async () => { const i = await dialog('Leave the test?', '<p>Your answers and the time left are saved. The real exam has no pause.</p>', ['Stay', 'Save and Exit'], 0); if (i === 1 && !over) leave(); };
         ttl.querySelector('.hud').append(b);
       }
     }

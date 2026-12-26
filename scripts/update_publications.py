@@ -59,6 +59,7 @@ LINK_LABELS = [
     ("doi", "Publisher"),
     ("arxiv", "arXiv"),
     ("preprint", "Preprint"),
+    ("proquest", "ProQuest"),
     ("code", "Code"),
     ("slides", "Slides"),
     ("poster", "Poster"),
@@ -376,7 +377,7 @@ MISSING = ROOT / ".github" / "missing-links.md"  # not served on the site
 
 def write_missing(data: dict, added: list[str]) -> list[str]:
     """List papers with no free PDF. Returns the titles of newly added ones."""
-    missing = [p for p in sorted(data["publications"], key=sort_key) if p.get("type") not in SERVICE_TYPES and not any((p.get("links") or {}).get(k) for k in ("pdf", "preprint", "arxiv", "abstract"))]
+    missing = [p for p in sorted(data["publications"], key=sort_key) if p.get("type") not in SERVICE_TYPES and not any((p.get("links") or {}).get(k) for k in ("pdf", "preprint", "arxiv", "abstract", "proquest"))]
     lines = [
         "These papers on the website have no free PDF or preprint link yet.",
         "If you have a version you're allowed to share, add it under `links`",

@@ -65,7 +65,9 @@
       "venue": "PhD dissertation, University at Buffalo, SUNY",
       "year": 2024,
       "type": "thesis",
-      "links": {}
+      "links": {
+        "proquest": "https://www.proquest.com/openview/6908ade40047163cba3d310cc35dc073/1?cbl=18750&diss=y"
+      }
     },
     {
       "title": "Bridging Boundaries in the Lithosphere-Asthenosphere System: Models and Observations II",
@@ -101,7 +103,9 @@
       "venue": "MS thesis, University at Buffalo, SUNY",
       "year": 2018,
       "type": "thesis",
-      "links": {}
+      "links": {
+        "proquest": "https://www.proquest.com/openview/9979fbe5c637d48fbfdc87c278a6e185/1?cbl=18750"
+      }
     }
   ]
 }

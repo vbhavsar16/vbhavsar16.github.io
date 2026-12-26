@@ -55,7 +55,9 @@
       "venue": "AGU Fall Meeting Abstracts, DI51A-305",
       "year": 2024,
       "type": "abstract",
-      "links": {}
+      "links": {
+        "abstract": "https://scixplorer.org/abs/2024AGUFMDI51A.305J/abstract"
+      }
     },
     {
       "title": "Two-Dimensional Modeling of the Dynamics of Non-linear Flow in Subduction Zones",
@@ -76,18 +78,22 @@
     {
       "title": "Effect of Plate Coupling and Initial Slab Dip on Dynamic Weakening in the Asthenosphere",
       "authors": "V. Bhavsar, M. A. Jadamec, M. Knepley",
-      "venue": "AGU Fall Meeting Abstracts",
+      "venue": "AGU Fall Meeting Abstracts, DI25B-0024",
       "year": 2022,
       "type": "abstract",
-      "links": {}
+      "links": {
+        "abstract": "https://scixplorer.org/abs/2022AGUFMDI25B0024B/abstract"
+      }
     },
     {
       "title": "The Effect of Initial Slab Dip and Interplate Coupling on Dynamic Mantle Weakening in Subduction Zones",
       "authors": "V. Bhavsar, M. Jadamec",
-      "venue": "AGU Fall Meeting Abstracts",
+      "venue": "AGU Fall Meeting Abstracts, DI45D-0059",
       "year": 2021,
       "type": "abstract",
-      "links": {}
+      "links": {
+        "abstract": "https://scixplorer.org/abs/2021AGUFMDI45D0059B/abstract"
+      }
     },
     {
       "title": "Coupled Aerodynamic/Dynamic Modeling and Optimization of an Avian Inspired Flight",

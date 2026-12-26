@@ -9,15 +9,20 @@
       "year": 2026,
       "type": "preprint",
       "featured": true,
-      "links": {}
+      "links": {
+        "preprint": "https://eartharxiv.org/repository/view/16928/"
+      }
     },
     {
       "title": "Time-Dependent Laterally Variable Asthenospheric Weakening in Subduction Zones",
       "authors": "V. Bhavsar, M. Jadamec, M. Knepley",
-      "venue": "Manuscript",
+      "venue": "ESS Open Archive preprint, doi:10.22541/essoar.15014692/v1",
       "year": 2026,
-      "type": "manuscript",
-      "links": {}
+      "type": "preprint",
+      "links": {
+        "pdf": "https://essopenarchive.org/doi/pdf/10.22541/essoar.15014692/v1",
+        "preprint": "https://essopenarchive.org/doi/abs/10.22541/essoar.15014692/v1"
+      }
     },
     {
       "title": "Hallucination-Resistant, Domain-Specific Research Assistant with Self-Evaluation and Vector-Grounded Retrieval",

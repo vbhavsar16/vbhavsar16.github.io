@@ -361,9 +361,9 @@ MISSING = ROOT / ".github" / "missing-links.md"  # not served on the site
 
 def write_missing(data: dict, added: list[str]) -> list[str]:
     """List papers with no free PDF. Returns the titles of newly added ones."""
-    missing = [p for p in sorted(data["publications"], key=sort_key) if not (p.get("links") or {}).get("pdf")]
+    missing = [p for p in sorted(data["publications"], key=sort_key) if not any((p.get("links") or {}).get(k) for k in ("pdf", "preprint", "arxiv"))]
     lines = [
-        "These papers on the website have no free PDF link yet.",
+        "These papers on the website have no free PDF or preprint link yet.",
         "If you have a version you're allowed to share, add it under `links`",
         "in `data/publications/publications.json` (or send it to Claude).",
         "",

@@ -44,8 +44,9 @@ TYPE_LABELS = {
     "thesis": "Thesis",
     "abstract": "Conference",
     "manuscript": "Manuscript",
+    "convened": "Session convened",
 }
-TYPE_ORDER = ["journal", "preprint", "manuscript", "thesis", "abstract"]
+TYPE_ORDER = ["journal", "preprint", "manuscript", "thesis", "abstract", "convened"]
 FILTER_LABELS = {
     "journal": "Journal articles",
     "preprint": "Preprints",
@@ -308,8 +309,23 @@ def render_item(p: dict, show_year: bool = True) -> str:
     )
 
 
+SERVICE_TYPES = {"convened"}
+
+
+def render_service(data: dict) -> str:
+    items = sorted((p for p in data["publications"] if p.get("type") in SERVICE_TYPES), key=sort_key)
+    if not items:
+        return ""
+    return (
+        '<section class="pub-service" aria-labelledby="convened-heading">\n'
+        '<h2 id="convened-heading">Sessions convened</h2>\n'
+        '<p class="lead">Conference sessions I helped organize and chair.</p>\n'
+        '<div class="pub-list">\n' + "\n".join(render_item(p) for p in items) + "\n</div>\n</section>"
+    )
+
+
 def render_full(data: dict) -> str:
-    pubs = sorted(data["publications"], key=sort_key)
+    pubs = sorted((p for p in data["publications"] if p.get("type") not in SERVICE_TYPES), key=sort_key)
     counts = {t: sum(1 for p in pubs if p.get("type") == t) for t in TYPE_ORDER}
     cites = sum(p.get("cites", 0) for p in pubs)
 
@@ -335,6 +351,7 @@ def render_full(data: dict) -> str:
         f'<dl class="pub-stats" aria-label="Publication summary">{"".join(stats)}</dl>\n'
         f'<div class="pub-filters" role="group" aria-label="Filter publications">{"".join(filters)}</div>\n'
         f'<div class="pub-list" id="pub-list">\n' + "\n".join(items) + "\n</div>\n"
+        + render_service(data) + "\n"
         f'<p class="pub-updated">Checked against Google Scholar and arXiv every week. Last change: {updated}.</p>'
     )
 
@@ -361,7 +378,7 @@ MISSING = ROOT / ".github" / "missing-links.md"  # not served on the site
 
 def write_missing(data: dict, added: list[str]) -> list[str]:
     """List papers with no free PDF. Returns the titles of newly added ones."""
-    missing = [p for p in sorted(data["publications"], key=sort_key) if not any((p.get("links") or {}).get(k) for k in ("pdf", "preprint", "arxiv"))]
+    missing = [p for p in sorted(data["publications"], key=sort_key) if p.get("type") not in SERVICE_TYPES and not any((p.get("links") or {}).get(k) for k in ("pdf", "preprint", "arxiv"))]
     lines = [
         "These papers on the website have no free PDF or preprint link yet.",
         "If you have a version you're allowed to share, add it under `links`",

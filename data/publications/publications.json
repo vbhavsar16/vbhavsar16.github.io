@@ -1,7 +1,24 @@
 {
   "scholar_user": "-KIjh4YAAAAJ",
-  "updated": "2026-12-18",
+  "updated": "2026-12-26",
   "publications": [
+    {
+      "title": "A Scalable PETSc-Based Framework for Subduction and Mantle Convection: Numerical Approach, Community Benchmarks and Performance",
+      "authors": "V. Bhavsar",
+      "venue": "EarthArXiv preprint",
+      "year": 2026,
+      "type": "preprint",
+      "featured": true,
+      "links": {}
+    },
+    {
+      "title": "Time-Dependent Laterally Variable Asthenospheric Weakening in Subduction Zones",
+      "authors": "V. Bhavsar, M. Jadamec, M. Knepley",
+      "venue": "Manuscript",
+      "year": 2026,
+      "type": "manuscript",
+      "links": {}
+    },
     {
       "title": "Hallucination-Resistant, Domain-Specific Research Assistant with Self-Evaluation and Vector-Grounded Retrieval",
       "authors": "V. Bhavsar, J. Ereifej, A. Gurusami",
@@ -41,7 +58,6 @@
       "venue": "PhD dissertation, University at Buffalo, SUNY",
       "year": 2024,
       "type": "thesis",
-      "featured": true,
       "links": {}
     },
     {

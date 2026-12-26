@@ -43,13 +43,15 @@ TYPE_LABELS = {
     "preprint": "Preprint",
     "thesis": "Thesis",
     "abstract": "Conference",
+    "manuscript": "Manuscript",
 }
-TYPE_ORDER = ["journal", "preprint", "thesis", "abstract"]
+TYPE_ORDER = ["journal", "preprint", "manuscript", "thesis", "abstract"]
 FILTER_LABELS = {
     "journal": "Journal articles",
     "preprint": "Preprints",
     "thesis": "Theses",
     "abstract": "Conference",
+    "manuscript": "Manuscripts",
 }
 LINK_LABELS = [
     ("pdf", "Free PDF"),

@@ -346,13 +346,11 @@ def render_full(data: dict) -> str:
     for p in pubs:
         items.append(render_item(p))
 
-    updated = esc(data.get("updated", ""))
     return (
         f'<dl class="pub-stats" aria-label="Publication summary">{"".join(stats)}</dl>\n'
         f'<div class="pub-filters" role="group" aria-label="Filter publications">{"".join(filters)}</div>\n'
         f'<div class="pub-list" id="pub-list">\n' + "\n".join(items) + "\n</div>\n"
-        + render_service(data) + "\n"
-        f'<p class="pub-updated">Checked against Google Scholar and arXiv every week. Last change: {updated}.</p>'
+        + render_service(data)
     )
 
 
